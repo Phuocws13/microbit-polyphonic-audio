@@ -34,6 +34,15 @@ namespace microbitPolyAudio {
     }
 
     /**
+     * Stop one selected note voice. Used by the Music App when replacing
+     * a lower-priority note during voice stealing.
+     * voice: 0..7. Invalid voice numbers are ignored by the native layer.
+     */
+    //% shim=microbitPolyAudio::stopVoice
+    export function stopVoice(voice: number): void {
+    }
+
+    /**
      * Request all currently active note voices to stop.
      */
     //% shim=microbitPolyAudio::stopAll

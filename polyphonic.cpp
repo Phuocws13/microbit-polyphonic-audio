@@ -180,6 +180,24 @@ void setVoiceGain(int voice, int gainPermille) {
 }
 
 /**
+ * Ask one source to stop its current note. CODAL applies the stop on the
+ * next audio-buffer pull. This is used by the TypeScript voice-stealing
+ * scheduler so the other seven voices continue playing.
+ */
+//%
+void stopVoice(int voice) {
+#if MICROBIT_CODAL
+    if (voice < 0 || voice >= POLY_VOICE_COUNT)
+        return;
+
+    if (polyVoices[voice] != NULL)
+        polyVoices[voice]->stop();
+#else
+    target_panic(PANIC_VARIANT_NOT_SUPPORTED);
+#endif
+}
+
+/**
  * Ask each source to stop its current note. CODAL applies the stop on the
  * next audio-buffer pull, after which that source can accept another note.
  */
