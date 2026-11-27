@@ -1,0 +1,18 @@
+{
+    "name": "microbit-polyphonic-audio",
+    "description": "Multi-voice audio mixer helper for BBC micro:bit V2 MakeCode projects.",
+    "files": [
+        "main.ts",
+        "polyphonic.cpp"
+    ],
+    "dependencies": {
+        "core": "*"
+    },
+    "disablesVariants": [
+        "mbdal"
+    ],
+    "public": true,
+    "supportedTargets": [
+        "microbit"
+    ]
+}
