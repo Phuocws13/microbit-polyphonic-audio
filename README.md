@@ -40,3 +40,12 @@ The C++ source is written against the public micro:bit V2 CODAL APIs, but this
 package has **not** been compiled by the MakeCode C++ toolchain or tested on a
 physical micro:bit in this environment. Treat first compilation and speaker
 playback as required validation, not as an already verified result.
+
+
+## V3.2.1 sound profile
+
+The note generator uses `Synthesizer::TriangleTone` instead of a square wave.
+This reduces the strong odd harmonics that can make the previous timbre sound
+harsh or buzzy. App-level master volume and aggregate headroom are controlled
+by the TypeScript app through `setVoiceGain()`. The app holds the global CODAL
+mixer master at 255 to avoid applying the same volume setting twice.

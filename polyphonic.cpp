@@ -7,6 +7,7 @@
  * mixer-channel memory.
  *
  * The active voice count is selected by TypeScript through init(voiceCount).
+ * Triangle-wave notes reduce the harsh high harmonics of the previous square wave.
  * This avoids maintaining two separate configuration values.
  */
 #include "pxt.h"
@@ -144,7 +145,7 @@ int playNote(int voice, int frequencyHz, int durationMs, int velocity) {
     effect->frequency = (float)frequencyHz;
     effect->volume = (float)velocity / 127.0f;
     effect->duration = (float)durationMs;
-    effect->tone.tonePrint = Synthesizer::SquareWaveTone;
+    effect->tone.tonePrint = Synthesizer::TriangleTone;
     effect->tone.parameter = NULL;
 
     for (int i = 0; i < EMOJI_SYNTHESIZER_TONE_EFFECTS; i++) {
