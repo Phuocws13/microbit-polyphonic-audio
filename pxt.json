@@ -1,6 +1,6 @@
 {
     "name": "microbit-polyphonic-audio",
-    "description": "Configurable memory-conscious multi-voice audio mixer helper for BBC micro:bit V2.",
+    "description": "12-voice micro:bit V2 audio mixer with selectable waveforms and smooth note envelopes.",
     "files": [
         "main.ts",
         "polyphonic.cpp"

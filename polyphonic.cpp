@@ -9,8 +9,8 @@
  * during init(); unused voices consume no synthesizer/channel memory.
  *
  * The active voice count is selected by TypeScript through init(voiceCount).
- * Triangle-wave notes reduce the harsh high harmonics of the previous square wave.
- * This avoids maintaining two separate configuration values.
+ * The waveform profile is selected by TypeScript before initialization.
+ * Each note receives a short adaptive attack/release envelope to soften edges.
  */
 #include "pxt.h"
 #include "MicroBit.h"
@@ -18,6 +18,7 @@
 #include "SoundEmojiSynthesizer.h"
 #include "Synthesizer.h"
 #include <string.h>
+#include <math.h>
 
 using namespace pxt;
 using namespace codal;
@@ -49,6 +50,97 @@ static MixerChannel *polyChannels[POLY_VOICE_CAPACITY] = {
 static int polyActiveVoiceCount = 0;
 static bool polyInitialized = false;
 static bool polyInitFailed = false;
+static TonePrintFunction polyTonePrint = Synthesizer::TriangleTone;
+
+/**
+ * Select a waveform for notes started after the next playNote() call.
+ * Existing notes keep the TonePrint pointer already stored in their descriptor.
+ */
+//%
+int setToneShape(int shape) {
+#if MICROBIT_CODAL
+    switch (shape) {
+        case 0:
+            polyTonePrint = Synthesizer::SineTone;
+            return 0;
+        case 1:
+            polyTonePrint = Synthesizer::TriangleTone;
+            return 0;
+        case 2:
+            polyTonePrint = Synthesizer::SquareWaveTone;
+            return 0;
+        case 3:
+            polyTonePrint = Synthesizer::SawtoothTone;
+            return 0;
+        default:
+            return -1;
+    }
+#else
+    (void)shape;
+    target_panic(PANIC_VARIANT_NOT_SUPPORTED);
+    return -2;
+#endif
+}
+
+/**
+ * Smooth note envelope to suppress hard starts and abrupt note endings.
+ * ToneEffect::step is updated once per envelope segment by the CODAL renderer.
+ * The segment count keeps updates near 4 ms across supported note durations.
+ * CODAL places its final callback at the exact note end, so the phase mapping
+ * pins that final callback to 1.0 rather than ending the fade early.
+ */
+static void polySoftEnvelope(SoundEmojiSynthesizer *synth, ToneEffect *context) {
+    if (synth == NULL || synth->effect == NULL || context == NULL)
+        return;
+
+    const int steps = context->steps;
+    if (steps <= 2) {
+        // Defensive fallback. The configured player always uses at least
+        // eight steps, but avoid a zero/negative phase denominator if reused.
+        synth->volume = synth->effect->volume;
+        return;
+    }
+
+    // CODAL places the final effect callback exactly at samplesToWrite;
+    // earlier callbacks occur at step/steps of the note duration. Respect
+    // that longer final interval instead of mapping the penultimate callback
+    // to phase 1.0, which would end the release early.
+    float phase = context->step >= steps - 1
+        ? 1.0f
+        : (float)context->step / (float)steps;
+    if (phase < 0.0f) phase = 0.0f;
+    if (phase > 1.0f) phase = 1.0f;
+
+    float attack = context->parameter[0];
+    float release = context->parameter[1];
+    const float minimumSegment = 1.0f / (float)steps;
+    if (attack < minimumSegment) attack = minimumSegment;
+    if (release < minimumSegment) release = minimumSegment;
+    if (attack > 0.8f) attack = 0.8f;
+    if (release > 0.8f) release = 0.8f;
+    // Keep a short sustain interval between attack and release. This matters
+    // for notes just above the short-note threshold, where 8 ms + 20 ms is
+    // nearly the entire note duration.
+    const float combinedEnvelope = attack + release;
+    if (combinedEnvelope > 0.9f) {
+        const float scale = 0.9f / combinedEnvelope;
+        attack *= scale;
+        release *= scale;
+    }
+
+    float envelope = 1.0f;
+    if (phase < attack) {
+        float x = phase / attack;
+        envelope = x * x * (3.0f - 2.0f * x);
+    } else if (phase > (1.0f - release)) {
+        float x = (1.0f - phase) / release;
+        if (x < 0.0f) x = 0.0f;
+        if (x > 1.0f) x = 1.0f;
+        envelope = x * x * (3.0f - 2.0f * x);
+    }
+
+    synth->volume = synth->effect->volume * envelope;
+}
 
 /**
  * Allocate exactly voiceCount synthesizers and mixer channels.
@@ -146,9 +238,14 @@ int playNote(int voice, int frequencyHz, int durationMs, int velocity) {
 
     SoundEffect *effect = (SoundEffect *)&sound[0];
     effect->frequency = (float)frequencyHz;
-    effect->volume = (float)velocity / 127.0f;
+
+    // A gentle 1.25-power velocity curve gives softer MIDI notes more nuance
+    // without making the response as steep as a square-law curve.
+    const float normalizedVelocity = (float)velocity / 127.0f;
+    effect->volume = normalizedVelocity * sqrtf(sqrtf(normalizedVelocity));
+
     effect->duration = (float)durationMs;
-    effect->tone.tonePrint = Synthesizer::TriangleTone;
+    effect->tone.tonePrint = polyTonePrint;
     effect->tone.parameter = NULL;
 
     for (int i = 0; i < EMOJI_SYNTHESIZER_TONE_EFFECTS; i++) {
@@ -158,6 +255,24 @@ int playNote(int voice, int frequencyHz, int durationMs, int velocity) {
         effect->effects[i].parameter[0] = 0.0f;
         effect->effects[i].parameter[1] = 0.0f;
     }
+
+    // Keep the envelope update interval near 4 ms across the full supported
+    // note duration. Eight minimum steps give short notes enough points for a
+    // soft edge; 15,000 is the exact ceiling for a 60,000 ms note.
+    int envelopeSteps = durationMs / 4;
+    if (envelopeSteps < 8) envelopeSteps = 8;
+    if (envelopeSteps > 15000) envelopeSteps = 15000;
+
+    effect->effects[0].effect = polySoftEnvelope;
+    effect->effects[0].steps = envelopeSteps;
+
+    // Very short notes use a compact proportional fade. Longer notes target
+    // roughly 8 ms attack and 20 ms release; the callback clamps each to at
+    // least one available envelope segment.
+    effect->effects[0].parameter[0] = durationMs <= 30
+        ? 0.12f : 8.0f / (float)durationMs;
+    effect->effects[0].parameter[1] = durationMs <= 30
+        ? 0.22f : 20.0f / (float)durationMs;
 
     return synth->play(sound);
 #else

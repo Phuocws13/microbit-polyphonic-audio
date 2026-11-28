@@ -1,42 +1,48 @@
-# microbit-polyphonic-audio — V3.3.0 (BBC micro:bit V2)
+# microbit-polyphonic-audio — V3.4.0 audio polish
 
-This MakeCode extension provides up to **12 independently scheduled triangle-wave note voices** through CODAL's audio mixer. It is designed for the Music App V3.3.0 selector/player architecture.
+A MakeCode extension for BBC micro:bit V2 that mixes up to twelve independently scheduled `SoundEmojiSynthesizer` voices.
 
-## Files
+## V3.4.0 changes
 
-- `pxt.json` — MakeCode extension manifest (micro:bit V2 target only).
-- `main.ts` — TypeScript shim declarations.
-- `polyphonic.cpp` — native CODAL implementation.
+- Selectable sine, triangle, square, and sawtooth waveforms.
+- An adaptive smooth attack/release envelope on every note to soften note boundaries. Short notes use a proportional fade; longer notes target approximately 8 ms attack and 20 ms release, with at most 15,000 envelope segments (about 4 ms per segment at the 60-second note limit).
+- A gentle 1.25-power MIDI velocity-to-amplitude curve.
+- The existing 1–12 voice allocator, independent per-voice stop, and CODAL mixer channel gain API remain available.
 
 ## API
 
 ```typescript
-microbitPolyAudio.init(voiceCount); // 1..12
+microbitPolyAudio.setToneShape(shape); // 0 sine, 1 triangle, 2 square, 3 sawtooth
+microbitPolyAudio.init(voiceCount);   // 1..12
 microbitPolyAudio.playNote(voice, frequencyHz, durationMs, velocity);
 microbitPolyAudio.setVoiceGain(voice, gainPermille);
 microbitPolyAudio.stopVoice(voice);
 microbitPolyAudio.stopAll();
 ```
 
-`init()` allocates only the requested number of synthesizers and mixer channels. It returns `0` on success. `playNote()` also returns `0` on success. `stopVoice()` stops one channel without interrupting the others.
+`setToneShape()` should be called before `init()`. It selects the waveform used by notes started afterwards. Existing notes keep their current waveform. `init()` allocates only the configured number of synthesizers and mixer channels.
 
-## Why the extension uses private component IDs
+## Sound-design notes
 
-The micro:bit V2 runtime constructs its built-in sound-expression synthesizer with component ID `3010`. Reusing that ID for an extension voice risks an ID collision. This extension instead assigns unique 16-bit component IDs `0x7F00` through `0x7F0B`. These are extension-private IDs, not additional predefined CODAL device constants.
+The envelope is a small amplitude fade, not a sampled instrument envelope. It uses at least eight segments and approximately 4 ms segment spacing for longer notes, with a fixed 15,000-segment ceiling at the maximum supported 60-second duration. The last CODAL callback is mapped to the exact note end so the release is not cut off early. It is designed to reduce abrupt note starts/ends on the built-in speaker. The waveform choice changes the harmonic content:
 
-The runtime header lists ten predefined sound-expression synthesizer IDs, but the `SoundEmojiSynthesizer` constructor accepts a `uint16_t` component ID. The private IDs allow the extension to experiment with twelve sources without reusing the runtime's built-in ID. This has not been validated by a native MakeCode build or on a physical micro:bit V2.
+- Sine: cleanest and softest; mostly fundamental energy.
+- Triangle: mellow with gentle odd harmonics; default to preserve the V3.3 tone.
+- Square: brighter and more buzzy.
+- Sawtooth: brightest of these profiles, with even and odd harmonics.
+
+There is no General MIDI soundfont, stereo output, or reverb. The micro:bit V2's built-in speaker is a small mono output device, so these profiles are intentionally lightweight.
 
 ## Memory and performance
 
-The extension allocates no synthesizers for inactive voice slots. Each created synthesizer still owns audio working buffers, and each note is passed in a small independent `ManagedBuffer` because CODAL's audio source retains note data asynchronously. Reusing a note descriptor before playback releases it could corrupt audio. Therefore 12 voices can materially increase RAM and CPU use. Start hardware testing at 6 or 8 voices if stability is uncertain, then try 10 and 12.
+The extension allocates no synthesizers for unused voice slots. Each active synthesizer still maintains its CODAL audio working buffers. A `ManagedBuffer` containing the note descriptor is passed to the synthesizer; the native audio source retains it asynchronously, so the descriptor is not reused while it may still be read.
+
+The user has verified the previous twelve-voice build on their physical board. This V3.4.0 audio change has not been compiled with the MakeCode C++ toolchain or tested on hardware in this environment; verify it on the same board before treating this updated extension as validated.
 
 ## Installation
 
-1. Put `pxt.json`, `main.ts`, `polyphonic.cpp`, and this README at the root of a public GitHub repository.
-2. In MakeCode for micro:bit, open **Extensions** and import the repository URL.
-3. Confirm that `microbitPolyAudio.init(voiceCount)` appears in the TypeScript API.
-4. Ensure the app calls `music.setBuiltInSpeakerEnabled(true)` before `microbitPolyAudio.init(...)`.
-
-## Validation status
-
-The extension source and API have been inspected for consistency. This package has **not** been compiled with the MakeCode C++ toolchain and has **not** been tested on physical hardware. The additional IDs and 12-source mixer setup are experimental until those tests pass.
+1. Keep the existing working MakeCode project as a backup.
+2. Update the GitHub repository used by your `microbit-polyphonic-audio` extension with this folder's `pxt.json`, `main.ts`, and `polyphonic.cpp`.
+3. In MakeCode, remove the old import if the API is cached, then re-import the updated repository.
+4. Use the V3.4.0 app source generated by `upgrade_music_app_v3_3_to_v3_4.py`.
+5. Compile in MakeCode, then test single notes, dense chords, fast repeated notes, pause/resume, and passages that exceed twelve simultaneous notes.
