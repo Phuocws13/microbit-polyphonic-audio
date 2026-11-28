@@ -1,50 +1,37 @@
 /**
- * microbit-polyphonic-audio
- *
- * MakeCode shim declarations. The hardware implementation lives in
- * polyphonic.cpp and requires the micro:bit V2 CODAL audio mixer.
+ * microbit-polyphonic-audio — MakeCode shim declarations.
+ * The native implementation is in polyphonic.cpp and targets micro:bit V2.
  */
 namespace microbitPolyAudio {
     /**
-     * Initialize the V2 audio mixer and its eight independent note voices.
-     * Returns 0 on success and a negative value on failure.
+     * Initialize exactly voiceCount independent mixer voices.
+     * Supported count: 1..10. Returns 0 on success, negative on failure.
      */
     //% shim=microbitPolyAudio::init
-    export function init(): number {
+    export function init(voiceCount: number): number {
         return 0;
     }
 
     /**
-     * Start a note on one independent voice.
-     * voice: 0..7; frequencyHz: integer Hz; durationMs: 1..60000;
-     * velocity: 1..127. Returns 0 on success.
+     * Play a note on voice 0..voiceCount-1.
+     * frequencyHz: 20..12000, durationMs: 1..60000, velocity: 1..127.
      */
     //% shim=microbitPolyAudio::playNote
     export function playNote(voice: number, frequencyHz: number, durationMs: number, velocity: number): number {
         return 0;
     }
 
-    /**
-     * Set one mixer's per-voice gain in thousandths (0..1000).
-     * The native layer maps it to CODAL MixerChannel volume (0..1023).
-     * The Music App uses this to normalize simultaneous notes and reduce clipping.
-     */
+    /** Set one voice's gain in thousandths (0..1000). */
     //% shim=microbitPolyAudio::setVoiceGain
     export function setVoiceGain(voice: number, gainPermille: number): void {
     }
 
-    /**
-     * Stop one selected note voice. Used by the Music App when replacing
-     * a lower-priority note during voice stealing.
-     * voice: 0..7. Invalid voice numbers are ignored by the native layer.
-     */
+    /** Stop only the selected voice. */
     //% shim=microbitPolyAudio::stopVoice
     export function stopVoice(voice: number): void {
     }
 
-    /**
-     * Request all currently active note voices to stop.
-     */
+    /** Stop every allocated voice. */
     //% shim=microbitPolyAudio::stopAll
     export function stopAll(): void {
     }

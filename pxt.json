@@ -1,6 +1,6 @@
 {
     "name": "microbit-polyphonic-audio",
-    "description": "Multi-voice audio mixer helper for BBC micro:bit V2 MakeCode projects.",
+    "description": "Configurable memory-conscious multi-voice audio mixer helper for BBC micro:bit V2.",
     "files": [
         "main.ts",
         "polyphonic.cpp"
