@@ -5,7 +5,7 @@
 namespace microbitPolyAudio {
     /**
      * Initialize exactly voiceCount independent mixer voices.
-     * Supported count: 1..10. Returns 0 on success, negative on failure.
+     * Supported count: 1..12. Returns 0 on success, negative on failure.
      */
     //% shim=microbitPolyAudio::init
     export function init(voiceCount: number): number {

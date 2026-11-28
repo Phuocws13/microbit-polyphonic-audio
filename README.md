@@ -1,51 +1,42 @@
-# microbit-polyphonic-audio — configurable V2 extension
+# microbit-polyphonic-audio — V3.3.0 (BBC micro:bit V2)
 
-Native MakeCode extension for BBC micro:bit V2. It exposes `init(voiceCount)`,
-`playNote`, `setVoiceGain`, `stopVoice`, and `stopAll`.
+This MakeCode extension provides up to **12 independently scheduled triangle-wave note voices** through CODAL's audio mixer. It is designed for the Music App V3.3.0 selector/player architecture.
 
-## Voice count
+## Files
 
-The supported configuration range is **1–10 voices**. The app passes the
-selected count to `init()`; the C++ extension allocates exactly that many
-`SoundEmojiSynthesizer` instances and mixer channels. It does not allocate the
-unused slots. The upper bound follows the ten `DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_0`
-through `_9` identifiers exposed by the current micro:bit V2 CODAL runtime.
+- `pxt.json` — MakeCode extension manifest (micro:bit V2 target only).
+- `main.ts` — TypeScript shim declarations.
+- `polyphonic.cpp` — native CODAL implementation.
 
-The limit is not a measured performance guarantee. More voices increase CPU
-and RAM use, and dense passages must be tested on the physical board.
+## API
 
-## Memory-conscious choices
+```typescript
+microbitPolyAudio.init(voiceCount); // 1..12
+microbitPolyAudio.playNote(voice, frequencyHz, durationMs, velocity);
+microbitPolyAudio.setVoiceGain(voice, gainPermille);
+microbitPolyAudio.stopVoice(voice);
+microbitPolyAudio.stopAll();
+```
 
-- Fixed ten-entry pointer tables; only the configured prefix is allocated.
-- No voice objects or mixer channels are created during playback.
-- Idle voices return empty buffers via `allowEmptyBuffers(true)`.
-- A compact `ManagedBuffer` is still created for each note event. CODAL's
-  synthesizer retains note descriptors asynchronously, so reusing and
-  overwriting a single descriptor would risk corrupting a note still playing.
-- The CODAL synthesizer owns two 512-byte working buffers per voice, plus
-  object, mixer, and runtime overhead. This is why the active count matters.
+`init()` allocates only the requested number of synthesizers and mixer channels. It returns `0` on success. `playNote()` also returns `0` on success. `stopVoice()` stops one channel without interrupting the others.
+
+## Why the extension uses private component IDs
+
+The micro:bit V2 runtime constructs its built-in sound-expression synthesizer with component ID `3010`. Reusing that ID for an extension voice risks an ID collision. This extension instead assigns unique 16-bit component IDs `0x7F00` through `0x7F0B`. These are extension-private IDs, not additional predefined CODAL device constants.
+
+The runtime header lists ten predefined sound-expression synthesizer IDs, but the `SoundEmojiSynthesizer` constructor accepts a `uint16_t` component ID. The private IDs allow the extension to experiment with twelve sources without reusing the runtime's built-in ID. This has not been validated by a native MakeCode build or on a physical micro:bit V2.
+
+## Memory and performance
+
+The extension allocates no synthesizers for inactive voice slots. Each created synthesizer still owns audio working buffers, and each note is passed in a small independent `ManagedBuffer` because CODAL's audio source retains note data asynchronously. Reusing a note descriptor before playback releases it could corrupt audio. Therefore 12 voices can materially increase RAM and CPU use. Start hardware testing at 6 or 8 voices if stability is uncertain, then try 10 and 12.
 
 ## Installation
 
-1. Publish this folder as the root of a GitHub repository (the `pxt.json` file
-   must be at the repository root).
-2. In MakeCode, choose **Extensions** and paste that repository URL.
-3. Import the matching `music_app_v3_2_configurable.ts` source.
+1. Put `pxt.json`, `main.ts`, `polyphonic.cpp`, and this README at the root of a public GitHub repository.
+2. In MakeCode for micro:bit, open **Extensions** and import the repository URL.
+3. Confirm that `microbitPolyAudio.init(voiceCount)` appears in the TypeScript API.
+4. Ensure the app calls `music.setBuiltInSpeakerEnabled(true)` before `microbitPolyAudio.init(...)`.
 
-This extension targets V2 CODAL only; `pxt.json` disables the V1 DAL variant.
+## Validation status
 
-## Native build status
-
-The C++ source is written against the public micro:bit V2 CODAL APIs, but this
-package has **not** been compiled by the MakeCode C++ toolchain or tested on a
-physical micro:bit in this environment. Treat first compilation and speaker
-playback as required validation, not as an already verified result.
-
-
-## V3.2.1 sound profile
-
-The note generator uses `Synthesizer::TriangleTone` instead of a square wave.
-This reduces the strong odd harmonics that can make the previous timbre sound
-harsh or buzzy. App-level master volume and aggregate headroom are controlled
-by the TypeScript app through `setVoiceGain()`. The app holds the global CODAL
-mixer master at 255 to avoid applying the same volume setting twice.
+The extension source and API have been inspected for consistency. This package has **not** been compiled with the MakeCode C++ toolchain and has **not** been tested on physical hardware. The additional IDs and 12-source mixer setup are experimental until those tests pass.

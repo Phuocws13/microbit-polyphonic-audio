@@ -1,10 +1,12 @@
 /**
  * Memory-conscious polyphonic audio backend for BBC micro:bit V2 / MakeCode.
  *
- * Uses only the CODAL SoundEmojiSynthesizer device IDs explicitly provided
- * by the micro:bit V2 runtime (0..9). The configured number of channels is
- * allocated once during init(); unused channels consume no synthesizer or
- * mixer-channel memory.
+ * Creates up to twelve independent SoundEmojiSynthesizer sources.
+ * The first built-in MakeCode sound-expression synthesizer already uses
+ * DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_0 (3010), so this extension uses a private,
+ * unique component-ID range (0x7F00..0x7F0B) rather than colliding with it.
+ * Only the configured number of synthesizers and mixer channels are allocated
+ * during init(); unused voices consume no synthesizer/channel memory.
  *
  * The active voice count is selected by TypeScript through init(voiceCount).
  * Triangle-wave notes reduce the harsh high harmonics of the previous square wave.
@@ -22,30 +24,26 @@ using namespace codal;
 
 namespace microbitPolyAudio {
 
-static const int POLY_VOICE_CAPACITY = 10;
+static const int POLY_VOICE_CAPACITY = 12;
 static const int POLY_SAMPLE_RATE = 44100;
 
-// These ten IDs are defined by the micro:bit V2 CODAL runtime.
+// Private component IDs, separate from the built-in synthesizer (3010),
+// the system mixer (3030), and CODAL's dynamic component-ID range (64000+).
+// SoundEmojiSynthesizer takes a uint16_t component ID; these are unique within
+// this extension and are not additional predefined runtime device constants.
 static const uint16_t POLY_VOICE_IDS[POLY_VOICE_CAPACITY] = {
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_0,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_1,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_2,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_3,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_4,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_5,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_6,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_7,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_8,
-    DEVICE_ID_SOUND_EMOJI_SYNTHESIZER_9
+    0x7F00, 0x7F01, 0x7F02, 0x7F03,
+    0x7F04, 0x7F05, 0x7F06, 0x7F07,
+    0x7F08, 0x7F09, 0x7F0A, 0x7F0B
 };
 
 // Fixed pointer tables; only entries [0, activeVoiceCount) are allocated.
 static SoundEmojiSynthesizer *polyVoices[POLY_VOICE_CAPACITY] = {
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
 };
 
 static MixerChannel *polyChannels[POLY_VOICE_CAPACITY] = {
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
 };
 
 static int polyActiveVoiceCount = 0;
@@ -54,8 +52,10 @@ static bool polyInitFailed = false;
 
 /**
  * Allocate exactly voiceCount synthesizers and mixer channels.
- * Valid range: 1..10. Calling again with the same count is harmless;
+ * Valid range: 1..12. Calling again with the same count is harmless;
  * requesting a different count after initialization is rejected.
+ * Twelve is an experimental upper configuration, not a guaranteed real-time
+ * performance target; each voice owns audio buffers and mixer state.
  */
 //%
 int init(int voiceCount) {
@@ -112,6 +112,9 @@ int init(int voiceCount) {
  * A small ManagedBuffer is created for each note because CODAL's asynchronous
  * synthesizer retains the note descriptor until playback completes. Keeping
  * that descriptor independent avoids overwriting data still read by audio.
+ * This deliberately favors correctness over eliminating a tiny per-note
+ * allocation; reusing a descriptor before asynchronous playback releases it
+ * could corrupt a note. Song events themselves remain streamed in TypeScript.
  */
 //%
 int playNote(int voice, int frequencyHz, int durationMs, int velocity) {
