@@ -101,13 +101,23 @@ static void polySoftEnvelope(SoundEmojiSynthesizer *synth, ToneEffect *context) 
         return;
     }
 
-    // CODAL places the final effect callback exactly at samplesToWrite;
-    // earlier callbacks occur at step/steps of the note duration. Respect
-    // that longer final interval instead of mapping the penultimate callback
-    // to phase 1.0, which would end the release early.
-    float phase = context->step >= steps - 1
-        ? 1.0f
-        : (float)context->step / (float)steps;
+    // CODAL invokes each effect at the start of a generated segment. The
+    // final callback is special: it runs at samplesToWrite, after the last
+    // audio sample has already been generated. The penultimate callback owns
+    // the longer final audio segment (roughly 2x normal), so evaluate the
+    // envelope at that segment's midpoint. This lets short notes receive a
+    // real release ramp instead of setting volume to zero only after playback.
+    float phase;
+    if (context->step <= 0) {
+        phase = 0.0f;
+    } else if (context->step >= steps - 1) {
+        phase = 1.0f; // End sentinel: no subsequent samples use this value.
+    } else {
+        const float segmentMidpoint = context->step == steps - 2
+            ? 1.0f
+            : 0.5f;
+        phase = ((float)context->step + segmentMidpoint) / (float)steps;
+    }
     if (phase < 0.0f) phase = 0.0f;
     if (phase > 1.0f) phase = 1.0f;
 

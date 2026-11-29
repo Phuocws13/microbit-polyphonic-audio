@@ -1,4 +1,4 @@
-# Native audio backend included with Smart Chord Player V3.7.0
+# Native audio backend included with Smart Chord Player V3.8.0
 
 This folder contains the native MakeCode audio extension source used by the
 player. The upstream extension is a reusable 1–12-voice audio backend, but
@@ -20,7 +20,9 @@ notes are never sent to the speaker.
 The native source still exposes the upstream multi-voice capacity for
 compatibility, but the Smart Chord Player app contains one voice of state and
 never initializes more than one synthesizer. This is single-note playback, not
-polyphonic chord rendering.
+polyphonic chord rendering. The note envelope evaluates the current output
+segment, including CODAL's longer terminal segment, so its release is audible
+rather than being applied only after the final sample.
 
 ## Audio behavior and limitations
 
