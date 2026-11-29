@@ -1,4 +1,4 @@
-# Native audio backend included with Smart Chord Player V3.9.1
+# Native audio backend included with Smart Chord Player V3.10.0
 
 This folder contains the native MakeCode audio extension source used by the
 player. The upstream extension is a reusable 1–12-voice audio backend, but
@@ -44,5 +44,5 @@ attenuation point. Its input is clamped to 0–1000 and mapped to the CODAL
 mixer-channel range. MIDI velocity remains independent and is applied when
 `playNote()` creates the note envelope. The app leaves `music.setVolume(255)`
 at full output so the custom master gain is not applied twice. The app itself
-smooths user changes over 48 ms; the native setter is a direct channel-gain
+smooths user changes over 64 ms; the native setter is a direct channel-gain
 setter and does not own the user-facing ramp.
