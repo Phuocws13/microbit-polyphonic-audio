@@ -1,47 +1,36 @@
-# microbit-polyphonic-audio — extension source included with Smart Chord Player V3.6.3
+# Native audio backend included with Smart Chord Player V3.7.0
 
-Native MakeCode extension for **BBC micro:bit V2**. It provides up to twelve
-independent `SoundEmojiSynthesizer` voices mixed through CODAL.
+This folder contains the native MakeCode audio extension source used by the
+player. The upstream extension is a reusable 1–12-voice audio backend, but
+**this project initializes and uses exactly one voice**. The converter also
+serializes every song to non-overlapping note intervals, so simultaneous MIDI
+notes are never sent to the speaker.
 
-## TypeScript API contract
+## TypeScript API used by the app
 
-| TypeScript API | Purpose |
+| API | Purpose |
 |---|---|
-| `setToneShape(shape)` | Select sine, triangle, square, or sawtooth |
-| `init(voiceCount)` | Allocate 1–12 independent voices |
-| `playNote(voice, frequencyHz, durationMs, velocity)` | Start one note |
-| `setVoiceGain(voice, gainPermille)` | Set an individual mixer-channel gain |
-| `stopVoice(voice)` | Stop one selected voice |
-| `stopAll()` | Stop every allocated voice |
+| `setToneShape(shape)` | Select sine, triangle, square, or sawtooth waveform |
+| `init(voiceCount)` | Allocate voices; the app passes `1` |
+| `playNote(voice, frequencyHz, durationMs, velocity)` | Start a selected note on voice 0 |
+| `setVoiceGain(voice, gainPermille)` | Apply user master volume to voice 0 |
+| `stopVoice(voice)` | Stop the single tone if a hand-edited song overlaps |
+| `stopAll()` | Stop the allocated audio source |
 
-The app calls only these functions. Chord reduction is performed offline by the
-Python converter; runtime voice stealing remains a final fallback for
-hand-authored libraries or arrangements that exceed the configured capacity.
+The native source still exposes the upstream multi-voice capacity for
+compatibility, but the Smart Chord Player app contains one voice of state and
+never initializes more than one synthesizer. This is single-note playback, not
+polyphonic chord rendering.
 
 ## Audio behavior and limitations
 
-- Configurable 1–12 voice capacity; only configured voices are allocated.
-- Four selectable oscillator profiles with an adaptive attack/release envelope.
-- MIDI velocity is mapped through a gentle 1.25-power amplitude curve.
-- No General MIDI soundfont, stereo output, reverb, or sampled drum kit.
-- Each active synthesizer owns CODAL audio working buffers. Twelve voices are
-  an upper experimental configuration, not a guaranteed real-time performance
-  or memory target for every board/runtime build.
+- One app voice is allocated for the onboard mono speaker.
+- Four selectable oscillator profiles with a soft attack/release envelope.
+- MIDI velocity is preserved through the native note amplitude curve.
+- No General MIDI soundfont, stereo output, sampled instruments, reverb or
+  sampled drum kit.
+- The native extension still needs a hosted PXT/CODAL build and a physical
+  micro:bit V2 listening test before it can be considered hardware-certified.
 
-## Local source
-
-- `main.ts` declares the MakeCode shims.
-- `polyphonic.cpp` contains the native implementation.
-- `pxt.json` identifies the extension and its MakeCode target support.
-
-The MakeCode project folder in `../makecode_project/` references the public
-`Phuocws13/microbit-polyphonic-audio` repository. This exact local source copy is
-included for auditability and for publishing a pinned fork/tag when a
-reproducible build is needed.
-
-## Build status
-
-The TypeScript shim API and manifest are checked locally. This environment has
-not run the hosted MakeCode C++ toolchain, compiled the native CODAL extension,
-flashed a micro:bit V2, or performed physical audio tests. Keep a working
-firmware backup until those checks are complete.
+`main.ts` declares the MakeCode TypeScript shims; `polyphonic.cpp` contains the
+CODAL implementation; `pxt.json` identifies the extension package.

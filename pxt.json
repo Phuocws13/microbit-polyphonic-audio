@@ -1,6 +1,6 @@
 {
     "name": "microbit-polyphonic-audio",
-    "description": "12-voice BBC micro:bit V2 audio mixer for Smart Chord Player V3.6.3.",
+    "description": "Native BBC micro:bit V2 audio backend. Smart Chord Player V3.7.0 initializes one voice for monophonic chord-downmix playback.",
     "files": [
         "main.ts",
         "polyphonic.cpp"
