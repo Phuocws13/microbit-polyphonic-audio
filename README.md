@@ -1,4 +1,4 @@
-# Native audio backend included with Smart Chord Player V3.10.0
+# Native audio backend included with Smart Chord Player V3.10.1
 
 This folder contains the native MakeCode audio extension source used by the
 player. The upstream extension is a reusable 1–12-voice audio backend, but
